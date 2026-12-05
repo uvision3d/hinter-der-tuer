@@ -47,4 +47,5 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v${{ steps.v.outputs.version }}" dist/HinterDerTuer.exe --title "Hinter der Tür v${{ steps.v.outputs.version }}" --notes "Download: HinterDerTuer.exe"
+        run: |
+          gh release create "v${{ steps.v.outputs.version }}" dist/HinterDerTuer.exe --title "Hinter der Tür v${{ steps.v.outputs.version }}" --notes "HinterDerTuer.exe herunterladen und starten."
