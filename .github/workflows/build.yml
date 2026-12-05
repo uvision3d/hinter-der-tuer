@@ -1,0 +1,50 @@
+name: Build & Release
+
+# Bei jedem Push: EXE bauen (zum Prüfen, als Artefakt).
+# "Run workflow"-Knopf: EXE bauen UND als GitHub-Release veröffentlichen
+# (die App findet darüber automatisch Updates).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Abhängigkeiten
+        run: pip install -r requirements.txt pyinstaller
+
+      - name: Effekt-Selbsttest
+        run: python -c "import numpy as np, dsp; y = dsp.process_offline(np.random.randn(48000)*0.1, 48000, cutoff_hz=700, reverb=0.3, rt60_s=0.5, resonance_db=4, gain=0.7); assert np.isfinite(y).all(); print('ok')"
+
+      - name: EXE bauen
+        run: pyinstaller --noconfirm --onefile --windowed --name HinterDerTuer app.py
+
+      - name: Version lesen
+        id: v
+        shell: python
+        run: |
+          import os, re
+          v = re.search(r'VERSION = "([^"]+)"', open("app.py", encoding="utf-8").read()).group(1)
+          open(os.environ["GITHUB_OUTPUT"], "a").write(f"version={v}\n")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HinterDerTuer-${{ steps.v.outputs.version }}
+          path: dist/HinterDerTuer.exe
+
+      - name: Release veröffentlichen
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ steps.v.outputs.version }}" dist/HinterDerTuer.exe --title "Hinter der Tür v${{ steps.v.outputs.version }}" --notes "Download: HinterDerTuer.exe"
